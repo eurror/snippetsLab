@@ -1,0 +1,100 @@
+{
+  "app": "2.7",
+  "schema": "2.6",
+  "name": "main",
+  "date": "2026-10-30T05:19:59Z",
+  "modified": "2026-10-29T11:17:26Z",
+  "snippets": 3,
+  "contents": {
+    "folders": [
+      {
+        "uuid": "11111111-1111-1111-1111-111111111111",
+        "title": "Shell",
+        "children": [
+          { "uuid": "22222222-2222-2222-2222-222222222222", "title": "Git" }
+        ]
+      },
+      { "uuid": "33333333-3333-3333-3333-333333333333", "title": "Notes" }
+    ],
+    "tags": [
+      { "uuid": "44444444-4444-4444-4444-444444444444", "title": "deploy" }
+    ],
+    "smartGroups": [],
+    "attachments": [],
+    "shortcuts": [],
+    "snippets": [
+      {
+        "uuid": "AAAAAAAA-0000-0000-0000-000000000001",
+        "title": "Rebase onto main",
+        "folder": "22222222-2222-2222-2222-222222222222",
+        "tags": ["44444444-4444-4444-4444-444444444444"],
+        "pinned": true,
+        "dateCreated": "2026-06-03T07:34:44Z",
+        "dateModified": "2026-06-04T08:00:00Z",
+        "fragments": [
+          {
+            "uuid": "BBBBBBBB-0000-0000-0000-000000000001",
+            "title": "Command",
+            "language": "BashLexer",
+            "content": "git fetch origin\ngit rebase origin/main",
+            "note": "Run from repository root",
+            "noteAttributes": [],
+            "attachments": [],
+            "dateCreated": "2026-06-03T07:34:44Z",
+            "dateModified": "2026-06-04T08:00:00Z"
+          },
+          {
+            "uuid": "BBBBBBBB-0000-0000-0000-000000000002",
+            "title": "Config",
+            "language": "YamlLexer",
+            "content": "rebase:\n  autoStash: true",
+            "note": "",
+            "noteAttributes": [],
+            "attachments": [],
+            "dateCreated": "2026-06-03T07:35:00Z",
+            "dateModified": "2026-06-03T07:35:00Z"
+          }
+        ]
+      },
+      {
+        "uuid": "AAAAAAAA-0000-0000-0000-000000000002",
+        "title": "Meeting notes",
+        "folder": "33333333-3333-3333-3333-333333333333",
+        "dateCreated": "2026-07-01T10:00:00Z",
+        "dateModified": "2026-07-01T10:00:00Z",
+        "fragments": [
+          {
+            "uuid": "BBBBBBBB-0000-0000-0000-000000000003",
+            "title": "Fragment",
+            "language": "MarkdownLexer",
+            "content": "# Agenda\n\n- Release",
+            "note": "",
+            "noteAttributes": [],
+            "attachments": [],
+            "dateCreated": "2026-07-01T10:00:00Z",
+            "dateModified": "2026-07-01T10:00:00Z"
+          }
+        ]
+      },
+      {
+        "uuid": "AAAAAAAA-0000-0000-0000-000000000003",
+        "title": "Uncategorized query",
+        "dateCreated": "2026-08-01T10:00:00Z",
+        "dateModified": "2026-08-01T10:00:00Z",
+        "fragments": [
+          {
+            "uuid": "BBBBBBBB-0000-0000-0000-000000000004",
+            "title": "Fragment",
+            "language": "UnknownExoticLexer",
+            "content": "SELECT 1",
+            "note": "",
+            "noteAttributes": [],
+            "attachments": [],
+            "dateCreated": "2026-08-01T10:00:00Z",
+            "dateModified": "2026-08-01T10:00:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}

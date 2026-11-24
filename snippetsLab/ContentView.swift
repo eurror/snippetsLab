@@ -5,20 +5,33 @@
 //  Created by Evr on 04.11.2026.
 //
 
+import SwiftData
 import SwiftUI
 
 struct ContentView: View {
+    @State private var selectedSection: LibrarySection? = .all
+    @State private var selectedSnippet: Snippet?
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        NavigationSplitView {
+            SidebarView(selection: $selectedSection)
+        } content: {
+            SnippetListView(section: selectedSection ?? .all, selection: $selectedSnippet)
+        } detail: {
+            if let selectedSnippet {
+                SnippetDetailView(snippet: selectedSnippet)
+                    .id(selectedSnippet.id)
+            } else {
+                ContentUnavailableView("No Snippet Selected", systemImage: "curlybraces", description: Text("Choose a snippet or create a new one."))
+            }
         }
-        .padding()
+        .onChange(of: selectedSection) {
+            selectedSnippet = nil
+        }
     }
 }
 
 #Preview {
     ContentView()
+        .modelContainer(try! LibraryStore.makeContainer(inMemory: true))
 }

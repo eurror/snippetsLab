@@ -1,0 +1,11 @@
+.DS_Store
+
+*.app/
+
+xcuserdata/
+DerivedData/
+*.xcresult
+
+.build/
+.swiftpm/
+Package.resolved
