@@ -64,17 +64,15 @@ struct SidebarView: View {
   }
 
   private func save(_ name: String, for request: NameRequest) {
+    let store = LibraryStore(context: modelContext)
     switch request {
     case .newFolder(let parent):
-      let siblingCount = parent?.children?.count ?? rootFolders.count
-      let folder = Folder(title: name, position: siblingCount, parent: parent)
-      modelContext.insert(folder)
+      let folder = store.createFolder(named: name, parent: parent, roots: rootFolders)
       selection = .folder(folder.id)
     case .renameFolder(let folder):
       folder.title = name
     case .newTag:
-      let tag = SnippetTag(title: name)
-      modelContext.insert(tag)
+      let tag = store.createTag(named: name)
       selection = .tag(tag.id)
     case .renameTag(let tag):
       tag.title = name
@@ -98,11 +96,12 @@ private struct FolderRow: View {
   let onDelete: (Folder) -> Void
 
   var body: some View {
-    if folder.orderedChildren.isEmpty {
+    let children = folder.orderedChildren
+    if children.isEmpty {
       label
     } else {
       DisclosureGroup {
-        ForEach(folder.orderedChildren) { child in
+        ForEach(children) { child in
           FolderRow(folder: child, nameRequest: $nameRequest, onDelete: onDelete)
         }
       } label: {

@@ -1,39 +1,29 @@
 import Foundation
 
-struct SnippetSearch {
-  private let words: [String]
+nonisolated struct SnippetSearch: Sendable {
+  private var remaining: [String]
 
   init(query: String) {
-    words =
-      query
-      .split(whereSeparator: \.isWhitespace)
+    remaining = query.split(whereSeparator: \.isWhitespace)
       .map { SnippetSearch.normalized(String($0)) }
   }
 
-  var isEmpty: Bool { words.isEmpty }
+  var isEmpty: Bool { remaining.isEmpty }
 
-  func matches(_ snippet: Snippet) -> Bool {
-    guard !words.isEmpty else { return true }
-    let haystack = SnippetSearch.normalized(searchableText(of: snippet))
-    return words.allSatisfy { haystack.contains($0) }
-  }
-
-  private func searchableText(of snippet: Snippet) -> String {
-    var parts = [snippet.title]
-    parts.append(contentsOf: (snippet.tags ?? []).map(\.title))
-    if let folderTitle = snippet.folder?.title {
-      parts.append(folderTitle)
+  mutating func consume(_ field: String) -> Bool {
+    guard !isEmpty, !field.isEmpty else { return isEmpty }
+    if field.utf8.allSatisfy({ $0 < 0x80 }) {
+      let text = field.lowercased()
+      remaining.removeAll { text.range(of: $0, options: .literal) != nil }
+    } else {
+      let text = Self.normalized(field)
+      remaining.removeAll { text.contains($0) }
     }
-    for fragment in snippet.fragments ?? [] {
-      parts.append(fragment.title)
-      parts.append(fragment.content)
-      parts.append(fragment.note)
-    }
-    return parts.joined(separator: "\n")
+    return isEmpty
   }
 
   private static func normalized(_ text: String) -> String {
-    text.folding(
+    return text.folding(
       options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
   }
 }

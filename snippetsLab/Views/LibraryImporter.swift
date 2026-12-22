@@ -13,6 +13,7 @@ private struct LibraryImporterModifier: ViewModifier {
 
   @Environment(\.modelContext) private var modelContext
   @State private var outcome: ImportOutcome?
+  @State private var isImporting = false
 
   private static let importableTypes: [UTType] = [
     UTType(filenameExtension: "snippetslab-backup", conformingTo: .package),
@@ -22,23 +23,34 @@ private struct LibraryImporterModifier: ViewModifier {
 
   func body(content: Content) -> some View {
     content
+      .disabled(isImporting)
+      .overlay {
+        if isImporting { ProgressView("Importing Library…") }
+      }
       .fileImporter(isPresented: $isPresented, allowedContentTypes: Self.importableTypes) {
         result in
-        outcome = importLibrary(from: result)
+        guard !isImporting else { return }
+        isImporting = true
+        Task {
+          defer { isImporting = false }
+          outcome = await importLibrary(from: result)
+        }
       }
       .alert(item: $outcome) { outcome in
         Alert(title: Text(outcome.title), message: Text(outcome.message))
       }
   }
 
-  private func importLibrary(from result: Result<URL, Error>) -> ImportOutcome {
+  private func importLibrary(from result: Result<URL, Error>) async -> ImportOutcome {
     do {
       let url = try result.get()
+      if modelContext.hasChanges { try modelContext.save() }
       let isAccessing = url.startAccessingSecurityScopedResource()
       defer {
         if isAccessing { url.stopAccessingSecurityScopedResource() }
       }
-      let summary = try MacLibraryImporter(context: modelContext).importLibrary(at: url)
+      let summary = try await MacLibraryImporter.shared.importLibrary(
+        at: url, into: modelContext.container)
       return .success(summary)
     } catch {
       return .failure(error.localizedDescription)

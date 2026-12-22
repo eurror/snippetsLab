@@ -1,27 +1,12 @@
 import Foundation
 
-struct CodeLanguage: Identifiable, Hashable, Sendable {
+nonisolated struct CodeLanguage: Identifiable, Hashable, Sendable {
   let id: String
   let displayName: String
   let fileExtensions: [String]
   let pygmentsLexers: [String]
-  let lineCommentPrefix: String?
 
-  init(
-    id: String,
-    displayName: String,
-    fileExtensions: [String] = [],
-    pygmentsLexers: [String] = [],
-    lineCommentPrefix: String? = nil
-  ) {
-    self.id = id
-    self.displayName = displayName
-    self.fileExtensions = fileExtensions
-    self.pygmentsLexers = pygmentsLexers
-    self.lineCommentPrefix = lineCommentPrefix
-  }
-
-  var isMarkdown: Bool { id == CodeLanguage.markdown.id }
+  var isMarkdown: Bool { id == Self.markdown.id }
 
   static let plainText = CodeLanguage(
     id: "text", displayName: "Plain Text", fileExtensions: ["txt"], pygmentsLexers: ["TextLexer"])
@@ -32,117 +17,105 @@ struct CodeLanguage: Identifiable, Hashable, Sendable {
   static let all: [CodeLanguage] = [
     plainText,
     markdown,
-    CodeLanguage(
+    .init(
       id: "bash", displayName: "Bash", fileExtensions: ["sh", "bash", "zsh"],
-      pygmentsLexers: ["BashLexer", "BashSessionLexer", "ShellSessionLexer"], lineCommentPrefix: "#"
-    ),
-    CodeLanguage(
-      id: "c", displayName: "C", fileExtensions: ["c", "h"], pygmentsLexers: ["CLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
+      pygmentsLexers: ["BashLexer", "BashSessionLexer", "ShellSessionLexer"]),
+    .init(id: "c", displayName: "C", fileExtensions: ["c", "h"], pygmentsLexers: ["CLexer"]),
+    .init(
       id: "cpp", displayName: "C++", fileExtensions: ["cpp", "cc", "hpp", "cxx"],
-      pygmentsLexers: ["CppLexer"], lineCommentPrefix: "//"),
-    CodeLanguage(
-      id: "csharp", displayName: "C#", fileExtensions: ["cs"], pygmentsLexers: ["CSharpLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
-      id: "css", displayName: "CSS", fileExtensions: ["css"], pygmentsLexers: ["CssLexer"]),
-    CodeLanguage(
-      id: "dart", displayName: "Dart", fileExtensions: ["dart"], pygmentsLexers: ["DartLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
+      pygmentsLexers: ["CppLexer"]),
+    .init(
+      id: "csharp", displayName: "C#", fileExtensions: ["cs"], pygmentsLexers: ["CSharpLexer"]),
+    .init(id: "css", displayName: "CSS", fileExtensions: ["css"], pygmentsLexers: ["CssLexer"]),
+    .init(id: "dart", displayName: "Dart", fileExtensions: ["dart"], pygmentsLexers: ["DartLexer"]),
+    .init(
       id: "dockerfile", displayName: "Dockerfile", fileExtensions: ["dockerfile"],
-      pygmentsLexers: ["DockerLexer"], lineCommentPrefix: "#"),
-    CodeLanguage(
-      id: "go", displayName: "Go", fileExtensions: ["go"], pygmentsLexers: ["GoLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
+      pygmentsLexers: ["DockerLexer"]),
+    .init(id: "go", displayName: "Go", fileExtensions: ["go"], pygmentsLexers: ["GoLexer"]),
+    .init(
       id: "graphql", displayName: "GraphQL", fileExtensions: ["graphql", "gql"],
-      pygmentsLexers: ["GraphQLLexer"], lineCommentPrefix: "#"),
-    CodeLanguage(
+      pygmentsLexers: ["GraphQLLexer"]),
+    .init(
       id: "groovy", displayName: "Groovy", fileExtensions: ["groovy", "gradle"],
-      pygmentsLexers: ["GroovyLexer"], lineCommentPrefix: "//"),
-    CodeLanguage(
+      pygmentsLexers: ["GroovyLexer"]),
+    .init(
       id: "html", displayName: "HTML", fileExtensions: ["html", "htm"],
       pygmentsLexers: ["HtmlLexer"]),
-    CodeLanguage(
+    .init(
       id: "ini", displayName: "INI", fileExtensions: ["ini", "cfg", "conf", "properties"],
-      pygmentsLexers: ["IniLexer", "PropertiesLexer"], lineCommentPrefix: ";"),
-    CodeLanguage(
-      id: "java", displayName: "Java", fileExtensions: ["java"], pygmentsLexers: ["JavaLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
+      pygmentsLexers: ["IniLexer", "PropertiesLexer"]),
+    .init(id: "java", displayName: "Java", fileExtensions: ["java"], pygmentsLexers: ["JavaLexer"]),
+    .init(
       id: "javascript", displayName: "JavaScript", fileExtensions: ["js", "mjs", "cjs", "jsx"],
-      pygmentsLexers: ["JavascriptLexer"], lineCommentPrefix: "//"),
-    CodeLanguage(
-      id: "json", displayName: "JSON", fileExtensions: ["json"], pygmentsLexers: ["JsonLexer"]),
-    CodeLanguage(
+      pygmentsLexers: ["JavascriptLexer"]),
+    .init(id: "json", displayName: "JSON", fileExtensions: ["json"], pygmentsLexers: ["JsonLexer"]),
+    .init(
       id: "kotlin", displayName: "Kotlin", fileExtensions: ["kt", "kts"],
-      pygmentsLexers: ["KotlinLexer"], lineCommentPrefix: "//"),
-    CodeLanguage(
-      id: "lua", displayName: "Lua", fileExtensions: ["lua"], pygmentsLexers: ["LuaLexer"],
-      lineCommentPrefix: "--"),
-    CodeLanguage(
+      pygmentsLexers: ["KotlinLexer"]),
+    .init(id: "lua", displayName: "Lua", fileExtensions: ["lua"], pygmentsLexers: ["LuaLexer"]),
+    .init(
       id: "makefile", displayName: "Makefile", fileExtensions: ["mk"],
-      pygmentsLexers: ["MakefileLexer"], lineCommentPrefix: "#"),
-    CodeLanguage(
+      pygmentsLexers: ["MakefileLexer"]),
+    .init(
       id: "objectivec", displayName: "Objective-C", fileExtensions: ["m", "mm"],
-      pygmentsLexers: ["ObjectiveCLexer"], lineCommentPrefix: "//"),
-    CodeLanguage(
-      id: "perl", displayName: "Perl", fileExtensions: ["pl", "pm"], pygmentsLexers: ["PerlLexer"],
-      lineCommentPrefix: "#"),
-    CodeLanguage(
-      id: "php", displayName: "PHP", fileExtensions: ["php"], pygmentsLexers: ["PhpLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
+      pygmentsLexers: ["ObjectiveCLexer"]),
+    .init(
+      id: "perl", displayName: "Perl", fileExtensions: ["pl", "pm"], pygmentsLexers: ["PerlLexer"]),
+    .init(id: "php", displayName: "PHP", fileExtensions: ["php"], pygmentsLexers: ["PhpLexer"]),
+    .init(
       id: "powershell", displayName: "PowerShell", fileExtensions: ["ps1", "psm1"],
-      pygmentsLexers: ["PowerShellLexer"], lineCommentPrefix: "#"),
-    CodeLanguage(
+      pygmentsLexers: ["PowerShellLexer"]),
+    .init(
       id: "python", displayName: "Python", fileExtensions: ["py"],
-      pygmentsLexers: ["PythonLexer", "Python2Lexer"], lineCommentPrefix: "#"),
-    CodeLanguage(
-      id: "ruby", displayName: "Ruby", fileExtensions: ["rb"], pygmentsLexers: ["RubyLexer"],
-      lineCommentPrefix: "#"),
-    CodeLanguage(
-      id: "rust", displayName: "Rust", fileExtensions: ["rs"], pygmentsLexers: ["RustLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
-      id: "scala", displayName: "Scala", fileExtensions: ["scala"], pygmentsLexers: ["ScalaLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
-      id: "scss", displayName: "SCSS", fileExtensions: ["scss"], pygmentsLexers: ["ScssLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
+      pygmentsLexers: ["PythonLexer", "Python2Lexer"]),
+    .init(id: "ruby", displayName: "Ruby", fileExtensions: ["rb"], pygmentsLexers: ["RubyLexer"]),
+    .init(id: "rust", displayName: "Rust", fileExtensions: ["rs"], pygmentsLexers: ["RustLexer"]),
+    .init(
+      id: "scala", displayName: "Scala", fileExtensions: ["scala"], pygmentsLexers: ["ScalaLexer"]),
+    .init(id: "scss", displayName: "SCSS", fileExtensions: ["scss"], pygmentsLexers: ["ScssLexer"]),
+    .init(
       id: "sql", displayName: "SQL", fileExtensions: ["sql"],
-      pygmentsLexers: ["SqlLexer", "PostgresLexer", "MySqlLexer", "TransactSqlLexer"],
-      lineCommentPrefix: "--"),
-    CodeLanguage(
-      id: "swift", displayName: "Swift", fileExtensions: ["swift"], pygmentsLexers: ["SwiftLexer"],
-      lineCommentPrefix: "//"),
-    CodeLanguage(
-      id: "toml", displayName: "TOML", fileExtensions: ["toml"], pygmentsLexers: ["TOMLLexer"],
-      lineCommentPrefix: "#"),
-    CodeLanguage(
+      pygmentsLexers: ["SqlLexer", "PostgresLexer", "MySqlLexer", "TransactSqlLexer"]),
+    .init(
+      id: "swift", displayName: "Swift", fileExtensions: ["swift"], pygmentsLexers: ["SwiftLexer"]),
+    .init(
+      id: "toml", displayName: "TOML", fileExtensions: ["toml"], pygmentsLexers: ["TOMLLexer"]),
+    .init(
       id: "typescript", displayName: "TypeScript", fileExtensions: ["ts", "tsx"],
-      pygmentsLexers: ["TypeScriptLexer"], lineCommentPrefix: "//"),
-    CodeLanguage(
+      pygmentsLexers: ["TypeScriptLexer"]),
+    .init(
       id: "xml", displayName: "XML", fileExtensions: ["xml", "plist", "svg"],
       pygmentsLexers: ["XmlLexer"]),
-    CodeLanguage(
+    .init(
       id: "yaml", displayName: "YAML", fileExtensions: ["yml", "yaml"],
-      pygmentsLexers: ["YamlLexer"], lineCommentPrefix: "#"),
+      pygmentsLexers: ["YamlLexer"]),
   ]
 
+  private static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+  private static let byLexer = index(by: \.pygmentsLexers)
+  private static let byExtension = index(by: \.fileExtensions)
+  private static let fenceAliases = ["shell": "bash", "objc": "objectivec", "c++": "cpp"]
+
+  private static func index(by keys: KeyPath<CodeLanguage, [String]>) -> [String: CodeLanguage] {
+    all.reduce(into: [:]) { result, language in
+      for key in language[keyPath: keys] { result[key] = language }
+    }
+  }
+
   static func language(withID id: String) -> CodeLanguage {
-    all.first { $0.id == id } ?? plainText
+    byID[id] ?? plainText
   }
 
   static func language(forPygmentsLexer lexer: String) -> CodeLanguage {
-    all.first { $0.pygmentsLexers.contains(lexer) } ?? plainText
+    byLexer[lexer] ?? plainText
   }
 
   static func language(forFileExtension fileExtension: String) -> CodeLanguage? {
-    let normalized = fileExtension.lowercased()
-    return all.first { $0.fileExtensions.contains(normalized) }
+    byExtension[fileExtension.lowercased()]
+  }
+
+  static func language(forFence name: String) -> CodeLanguage {
+    let key = name.lowercased()
+    return byID[fenceAliases[key] ?? key] ?? byExtension[key] ?? plainText
   }
 }

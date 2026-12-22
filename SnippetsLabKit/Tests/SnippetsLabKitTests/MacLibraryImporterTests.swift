@@ -21,8 +21,8 @@ struct MacLibraryImporterTests {
         try #require(try context.fetch(FetchDescriptor<Snippet>()).first { $0.title == title })
     }
 
-    @Test func importsBackupIntoLibrary() throws {
-        let summary = try MacLibraryImporter(context: context).importLibrary(at: sampleBackupURL)
+    @Test func importsBackupIntoLibrary() async throws {
+        let summary = try await MacLibraryImporter.shared.importLibrary(at: sampleBackupURL, into: container)
 
         #expect(summary == ImportSummary(importedSnippets: 3, skippedSnippets: 0, importedFolders: 3, importedTags: 1))
 
@@ -45,11 +45,10 @@ struct MacLibraryImporterTests {
         #expect(uncategorized.orderedFragments.first?.languageID == CodeLanguage.plainText.id)
     }
 
-    @Test func reimportingSameBackupSkipsExistingItems() throws {
-        let importer = MacLibraryImporter(context: context)
-        _ = try importer.importLibrary(at: sampleBackupURL)
+    @Test func reimportingSameBackupSkipsExistingItems() async throws {
+        _ = try await MacLibraryImporter.shared.importLibrary(at: sampleBackupURL, into: container)
 
-        let summary = try importer.importLibrary(at: sampleBackupURL)
+        let summary = try await MacLibraryImporter.shared.importLibrary(at: sampleBackupURL, into: container)
 
         #expect(summary == ImportSummary(importedSnippets: 0, skippedSnippets: 3, importedFolders: 0, importedTags: 0))
         #expect(try context.fetchCount(FetchDescriptor<Snippet>()) == 3)
@@ -57,13 +56,31 @@ struct MacLibraryImporterTests {
         #expect(try context.fetchCount(FetchDescriptor<SnippetTag>()) == 1)
     }
 
-    @Test func rejectsFolderWithoutLibraryJSON() throws {
-        let emptyDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: emptyDirectory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: emptyDirectory) }
+    @Test func concurrentImportsDoNotDuplicateModels() async throws {
+        let url = sampleBackupURL
+        let destination = container
+        async let first = MacLibraryImporter.shared.importLibrary(at: url, into: destination)
+        async let second = MacLibraryImporter.shared.importLibrary(at: url, into: destination)
+        let summaries = try await [first, second]
+        #expect(summaries.map(\.importedSnippets).sorted() == [0, 3])
+        #expect(try context.fetchCount(FetchDescriptor<Snippet>()) == 3)
+        #expect(try context.fetchCount(FetchDescriptor<Fragment>()) == 4)
+    }
 
-        #expect(throws: MacLibraryImportError.libraryJSONMissing) {
-            try MacLibraryImporter(context: context).importLibrary(at: emptyDirectory)
-        }
+    @Test func skipsDuplicateIDsWithinOneExport() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let item = """
+            {"uuid":"\(UUID())","title":"A","dateCreated":"2026-01-01T00:00:00Z",
+             "dateModified":"2026-01-01T00:00:00Z","fragments":[]}
+            """
+        let json = """
+            {"schema":"2","contents":{"folders":[],"tags":[],"snippets":[\(item),\(item)]}}
+            """
+        try Data(json.utf8).write(to: url)
+        let summary = try await MacLibraryImporter.shared.importLibrary(at: url, into: container)
+        #expect(summary.importedSnippets == 1)
+        #expect(summary.skippedSnippets == 1)
+        #expect(try context.fetchCount(FetchDescriptor<Snippet>()) == 1)
     }
 }

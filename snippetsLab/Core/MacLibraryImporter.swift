@@ -1,73 +1,54 @@
 import Foundation
 import SwiftData
 
-struct ImportSummary: Equatable, Sendable {
+nonisolated struct ImportSummary: Equatable, Sendable {
   var importedSnippets = 0
   var skippedSnippets = 0
   var importedFolders = 0
   var importedTags = 0
 }
 
-enum MacLibraryImportError: LocalizedError, Equatable {
-  case libraryJSONMissing
-  case unsupportedSchema(String)
-  case unreadableLibrary(String)
+actor MacLibraryImporter {
+  static let shared = MacLibraryImporter()
 
-  var errorDescription: String? {
-    switch self {
-    case .libraryJSONMissing:
-      "The selected item contains no library.json. Choose a SnippetsLab backup or a JSON export."
-    case .unsupportedSchema(let schema):
-      "Library schema \(schema) is not supported."
-    case .unreadableLibrary(let reason):
-      "The library could not be read: \(reason)"
-    }
+  private init() {}
+
+  // No suspension between reading existing IDs and saving, even across multiple windows.
+  func importLibrary(at url: URL, into container: ModelContainer) throws -> ImportSummary {
+    try Task.checkCancellation()
+    let contents = try MacLibraryExport.read(from: url)
+    try Task.checkCancellation()
+    let context = ModelContext(container)
+    context.autosaveEnabled = false
+    return try ImportSession(context: context).insert(contents)
   }
 }
 
-struct MacLibraryImporter {
-  static let supportedSchemaMajorVersion = "2"
-
+nonisolated private struct ImportSession {
   let context: ModelContext
 
-  func importLibrary(at url: URL) throws -> ImportSummary {
-    let export = try decodeExport(at: try libraryJSONURL(for: url))
-    guard
-      export.schema.split(separator: ".").first.map(String.init) == Self.supportedSchemaMajorVersion
-    else {
-      throw MacLibraryImportError.unsupportedSchema(export.schema)
-    }
-    return try insert(export.contents)
-  }
-
-  private func libraryJSONURL(for url: URL) throws -> URL {
-    if url.pathExtension.lowercased() == "json" {
-      return url
-    }
-    let candidate = url.appendingPathComponent("library.json")
-    guard FileManager.default.fileExists(atPath: candidate.path) else {
-      throw MacLibraryImportError.libraryJSONMissing
-    }
-    return candidate
-  }
-
-  private func decodeExport(at url: URL) throws -> MacLibraryExport {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    do {
-      return try decoder.decode(MacLibraryExport.self, from: Data(contentsOf: url))
-    } catch {
-      throw MacLibraryImportError.unreadableLibrary(error.localizedDescription)
-    }
-  }
-
-  private func insert(_ contents: MacLibraryExport.Contents) throws -> ImportSummary {
+  func insert(_ contents: MacLibraryExport.Contents) throws -> ImportSummary {
     var summary = ImportSummary()
-    let existingSnippetIDs = Set(try context.fetch(FetchDescriptor<Snippet>()).map(\.id))
-    var foldersByID = Dictionary(
-      uniqueKeysWithValues: try context.fetch(FetchDescriptor<Folder>()).map { ($0.id, $0) })
-    var tagsByID = Dictionary(
-      uniqueKeysWithValues: try context.fetch(FetchDescriptor<SnippetTag>()).map { ($0.id, $0) })
+    var snippetIDs = Set<UUID>()
+    try fetch(ids: Set(contents.snippets.map(\.uuid))) { ids in
+      #Predicate<Snippet> { ids.contains($0.id) }
+    } visit: {
+      snippetIDs.insert($0.id)
+    }
+
+    var foldersByID: [UUID: Folder] = [:]
+    try fetch(ids: contents.folderIDs) { ids in
+      #Predicate<Folder> { ids.contains($0.id) }
+    } visit: {
+      foldersByID[$0.id] = $0
+    }
+
+    var tagsByID: [UUID: SnippetTag] = [:]
+    try fetch(ids: contents.tagIDs) { ids in
+      #Predicate<SnippetTag> { ids.contains($0.id) }
+    } visit: {
+      tagsByID[$0.id] = $0
+    }
 
     func insertFolders(_ exportedFolders: [MacLibraryExport.Folder], parent: Folder?) {
       for (position, exported) in exportedFolders.enumerated() {
@@ -94,7 +75,8 @@ struct MacLibraryImporter {
     }
 
     for exported in contents.snippets {
-      guard !existingSnippetIDs.contains(exported.uuid) else {
+      try Task.checkCancellation()
+      guard snippetIDs.insert(exported.uuid).inserted else {
         summary.skippedSnippets += 1
         continue
       }
@@ -107,65 +89,38 @@ struct MacLibraryImporter {
       snippet.folder = exported.folder.flatMap { foldersByID[$0] }
       snippet.tags = (exported.tags ?? []).compactMap { tagsByID[$0] }
       snippet.fragments = exported.fragments.enumerated().map { position, fragment in
-        Fragment(
-          id: fragment.uuid,
-          title: fragment.title,
-          languageID: CodeLanguage.language(forPygmentsLexer: fragment.language).id,
-          content: fragment.content,
-          note: fragment.note ?? "",
-          position: position,
-          createdAt: fragment.dateCreated,
-          modifiedAt: fragment.dateModified
-        )
+        Fragment(fragment, position: position)
       }
       summary.importedSnippets += 1
     }
 
-    try context.save()
+    try Task.checkCancellation()
+    if context.hasChanges { try context.save() }
     return summary
+  }
+
+  private func fetch<Model: PersistentModel>(
+    ids: Set<UUID>, predicate: ([UUID]) -> Predicate<Model>, visit: (Model) -> Void
+  ) throws {
+    // Bound both the SQL parameter count and the number of materialized models.
+    let ids = Array(ids)
+    let batchSize = 500
+    for start in stride(from: 0, to: ids.count, by: batchSize) {
+      try Task.checkCancellation()
+      let batch = Array(ids[start...].prefix(batchSize))
+      let descriptor = FetchDescriptor(predicate: predicate(batch))
+      try context.fetch(descriptor).forEach(visit)
+    }
   }
 }
 
-private struct MacLibraryExport: Decodable {
-  let schema: String
-  let contents: Contents
-
-  struct Contents: Decodable {
-    let folders: [Folder]
-    let tags: [Tag]
-    let snippets: [Snippet]
-  }
-
-  struct Folder: Decodable {
-    let uuid: UUID
-    let title: String
-    let children: [Folder]?
-  }
-
-  struct Tag: Decodable {
-    let uuid: UUID
-    let title: String
-  }
-
-  struct Snippet: Decodable {
-    let uuid: UUID
-    let title: String
-    let folder: UUID?
-    let tags: [UUID]?
-    let pinned: Bool?
-    let dateDeleted: Date?
-    let dateCreated: Date
-    let dateModified: Date
-    let fragments: [Fragment]
-  }
-
-  struct Fragment: Decodable {
-    let uuid: UUID
-    let title: String
-    let language: String
-    let content: String
-    let note: String?
-    let dateCreated: Date
-    let dateModified: Date
+nonisolated extension Fragment {
+  fileprivate convenience init(_ exported: MacLibraryExport.Fragment, position: Int) {
+    self.init(
+      id: exported.uuid, title: exported.title,
+      languageID: CodeLanguage.language(forPygmentsLexer: exported.language).id,
+      content: exported.content, note: exported.note ?? "", position: position,
+      createdAt: exported.dateCreated,
+      modifiedAt: exported.dateModified)
   }
 }

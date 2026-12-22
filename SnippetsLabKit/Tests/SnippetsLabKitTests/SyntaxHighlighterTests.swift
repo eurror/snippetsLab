@@ -36,4 +36,28 @@ struct SyntaxHighlighterTests {
 
         #expect(result.map(\.1) == ["let", "\"незакрыто"])
     }
+
+    @Test func usesUTF16OffsetsAcrossMultilineTokens() {
+        let result = tokens("😀 const name = `first\nsecond` /* open\nend", "javascript")
+        #expect(result.map(\.1) == ["const", "`first\nsecond`", "/* open\nend"])
+        #expect(result.map(\.0) == [.keyword, .string, .comment])
+    }
+
+    @Test func trailingEscapeDoesNotExtendRangePastEnd() {
+        #expect(tokens("var x = \"abc\\", "swift").map(\.1) == ["var", "\"abc\\"])
+    }
+
+    @Test func recoversAtNewlinesAndRespectsLongDelimiters() {
+        #expect(tokens("letπ π2 \"open\nreturn 0xFF", "swift").map(\.1) ==
+            ["\"open", "return", "0xFF"])
+        #expect(tokens("😀 <!-- \"x\" 7 -->42", "html").map(\.1) == ["<!-- \"x\" 7 -->", "42"])
+    }
+
+    @Test func indentationUsesTheCurrentLineAndValidatesUTF16Offsets() {
+        let source = "😀\n\t  let x = 1" as NSString
+        #expect(CodeIndentation.prefix(in: source, at: source.length) == "\t  ")
+        #expect(CodeIndentation.prefix(in: source, at: 0) == "")
+        #expect(CodeIndentation.prefix(in: source, at: NSNotFound) == "")
+        #expect(CodeIndentation.prefix(in: "  first\n", at: 8) == "")
+    }
 }

@@ -20,15 +20,28 @@ struct MarkdownPreview: UIViewRepresentable {
   }
 
   func updateUIView(_ webView: WKWebView, context: Context) {
-    let html = MarkdownRenderer.htmlDocument(
-      for: markdown, prefersDarkAppearance: prefersDarkAppearance)
-    guard context.coordinator.renderedHTML != html else { return }
-    context.coordinator.renderedHTML = html
-    webView.loadHTMLString(html, baseURL: nil)
+    context.coordinator.render(markdown, prefersDark: prefersDarkAppearance, in: webView)
   }
 
   final class Coordinator: NSObject, WKNavigationDelegate {
-    var renderedHTML: String?
+    private struct Request: Equatable {
+      let markdown: String
+      let prefersDark: Bool
+    }
+
+    private let rendering = LatestTask<Request>()
+    private var renderedHTML: String?
+
+    func render(_ markdown: String, prefersDark: Bool, in webView: WKWebView) {
+      let request = Request(markdown: markdown, prefersDark: prefersDark)
+      rendering.run(for: request) {
+        await MarkdownRenderer.renderDocument(for: markdown, prefersDarkAppearance: prefersDark)
+      } apply: { [weak self, weak webView] html in
+        guard let self, let webView, self.renderedHTML != html else { return }
+        self.renderedHTML = html
+        webView.loadHTMLString(html, baseURL: nil)
+      }
+    }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async
       -> WKNavigationActionPolicy

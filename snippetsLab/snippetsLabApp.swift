@@ -9,21 +9,23 @@ import SwiftData
 import SwiftUI
 
 @main
-struct snippetsLabApp: App {
-  private let modelContainer = Self.makeModelContainer()
+struct SnippetsLabApp: App {
+  @State private var library = Result { try LibraryStore.makeContainer() }
 
   var body: some Scene {
     WindowGroup {
-      ContentView()
-    }
-    .modelContainer(modelContainer)
-  }
-
-  private static func makeModelContainer() -> ModelContainer {
-    do {
-      return try LibraryStore.makeContainer()
-    } catch {
-      fatalError("Unable to open the snippet library: \(error)")
+      switch library {
+      case .success(let container):
+        ContentView().modelContainer(container)
+      case .failure(let error):
+        ContentUnavailableView {
+          Label("Unable to Open Library", systemImage: "exclamationmark.triangle")
+        } description: {
+          Text(error.localizedDescription)
+        } actions: {
+          Button("Retry") { library = Result { try LibraryStore.makeContainer() } }
+        }
+      }
     }
   }
 }

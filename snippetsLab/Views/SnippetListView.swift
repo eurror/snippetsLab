@@ -4,20 +4,54 @@ import SwiftUI
 struct SnippetListView: View {
   let section: LibrarySection
   @Binding var selection: Snippet?
-
-  @Environment(\.modelContext) private var modelContext
-  @Query(sort: \Snippet.modifiedAt, order: .reverse) private var snippets: [Snippet]
-  @Query private var folders: [Folder]
-  @Query private var tags: [SnippetTag]
   @State private var searchText = ""
-
-  private var visibleSnippets: [Snippet] {
-    let search = SnippetSearch(query: searchText)
-    let matching = snippets.filter { section.contains($0) && search.matches($0) }
-    return matching.filter(\.isPinned) + matching.filter { !$0.isPinned }
-  }
+  @State private var query = ""
 
   var body: some View {
+    SnippetResults(section: section, selection: $selection, query: query)
+      .disabled(query != searchText)
+      .searchable(text: $searchText, prompt: "Search Snippets")
+      .task(id: searchText) {
+        if !searchText.isEmpty {
+          try? await Task.sleep(for: .milliseconds(120))
+        }
+        guard !Task.isCancelled else { return }
+        query = searchText
+      }
+  }
+}
+
+private struct SnippetResults: View {
+  let section: LibrarySection
+  @Binding var selection: Snippet?
+  let query: String
+
+  @Environment(\.modelContext) private var modelContext
+  @Query private var snippets: [Snippet]
+  @Query private var folders: [Folder]
+  @Query private var tags: [SnippetTag]
+
+  init(section: LibrarySection, selection: Binding<Snippet?>, query: String) {
+    self.section = section
+    self._selection = selection
+    self.query = query
+    _snippets = Query(filter: section.fetchPredicate, sort: \Snippet.modifiedAt, order: .reverse)
+    if case .folder(let id) = section {
+      _folders = Query(filter: #Predicate<Folder> { $0.id == id })
+    } else {
+      _folders = Query(filter: #Predicate<Folder> { _ in false })
+    }
+    if case .tag(let id) = section {
+      _tags = Query(filter: #Predicate<SnippetTag> { $0.id == id })
+    } else {
+      _tags = Query(filter: #Predicate<SnippetTag> { _ in false })
+    }
+  }
+
+  private var store: LibraryStore { LibraryStore(context: modelContext) }
+
+  var body: some View {
+    let visibleSnippets = section.visibleSnippets(in: snippets, matching: query)
     List(selection: $selection) {
       ForEach(visibleSnippets) { snippet in
         SnippetRow(snippet: snippet)
@@ -28,20 +62,22 @@ struct SnippetListView: View {
     }
     .overlay {
       if visibleSnippets.isEmpty {
-        if searchText.isEmpty {
+        if query.isEmpty {
           ContentUnavailableView(emptyTitle, systemImage: "doc.text")
         } else {
-          ContentUnavailableView.search(text: searchText)
+          ContentUnavailableView.search(text: query)
         }
       }
     }
-    .searchable(text: $searchText, prompt: "Search Snippets")
     .navigationTitle(title)
     .toolbar {
       if section == .trash {
         ToolbarItem(placement: .primaryAction) {
-          Button("Empty Trash", systemImage: "trash.slash", role: .destructive, action: emptyTrash)
-            .disabled(visibleSnippets.isEmpty)
+          Button("Empty Trash", systemImage: "trash.slash", role: .destructive) {
+            selection = nil
+            store.deleteFromTrash(visibleSnippets)
+          }
+          .disabled(visibleSnippets.isEmpty)
         }
       } else {
         ToolbarItem(placement: .primaryAction) {
@@ -55,8 +91,7 @@ struct SnippetListView: View {
   private func trailingActions(for snippet: Snippet) -> some View {
     if snippet.isInTrash {
       Button("Delete", systemImage: "trash", role: .destructive) { deletePermanently(snippet) }
-      Button("Restore", systemImage: "arrow.uturn.backward") { snippet.deletedAt = nil }
-        .tint(.blue)
+      SnippetQuickAction(snippet: snippet).tint(.blue)
     } else {
       Button("Trash", systemImage: "trash", role: .destructive) { moveToTrash(snippet) }
     }
@@ -65,12 +100,7 @@ struct SnippetListView: View {
   @ViewBuilder
   private func leadingActions(for snippet: Snippet) -> some View {
     if !snippet.isInTrash {
-      Button(
-        snippet.isPinned ? "Unpin" : "Pin", systemImage: snippet.isPinned ? "pin.slash" : "pin"
-      ) {
-        snippet.isPinned.toggle()
-      }
-      .tint(.orange)
+      SnippetQuickAction(snippet: snippet).tint(.orange)
     }
   }
 
@@ -80,8 +110,8 @@ struct SnippetListView: View {
     case .pinned: "Pinned"
     case .uncategorized: "Uncategorized"
     case .trash: "Trash"
-    case .folder(let id): folders.first { $0.id == id }?.title ?? "Folder"
-    case .tag(let id): tags.first { $0.id == id }?.title ?? "Tag"
+    case .folder: folders.first?.title ?? "Folder"
+    case .tag: tags.first?.title ?? "Tag"
     }
   }
 
@@ -90,20 +120,7 @@ struct SnippetListView: View {
   }
 
   private func createSnippet() {
-    let snippet = Snippet(title: "Untitled Snippet")
-    modelContext.insert(snippet)
-    snippet.appendFragment()
-    switch section {
-    case .folder(let id):
-      snippet.folder = folders.first { $0.id == id }
-    case .tag(let id):
-      snippet.tags = tags.filter { $0.id == id }
-    case .pinned:
-      snippet.isPinned = true
-    case .all, .uncategorized, .trash:
-      break
-    }
-    selection = snippet
+    selection = store.createSnippet(in: section, folder: folders.first, tag: tags.first)
   }
 
   private func moveToTrash(_ snippet: Snippet) {
@@ -113,12 +130,23 @@ struct SnippetListView: View {
 
   private func deletePermanently(_ snippet: Snippet) {
     if selection == snippet { selection = nil }
-    modelContext.delete(snippet)
+    store.deleteFromTrash([snippet])
   }
+}
 
-  private func emptyTrash() {
-    selection = nil
-    visibleSnippets.forEach(modelContext.delete)
+struct SnippetQuickAction: View {
+  let snippet: Snippet
+
+  var body: some View {
+    if snippet.isInTrash {
+      Button("Restore", systemImage: "arrow.uturn.backward") { snippet.deletedAt = nil }
+    } else {
+      Button(
+        snippet.isPinned ? "Unpin" : "Pin", systemImage: snippet.isPinned ? "pin.slash" : "pin"
+      ) {
+        snippet.isPinned.toggle()
+      }
+    }
   }
 }
 
@@ -126,6 +154,7 @@ private struct SnippetRow: View {
   let snippet: Snippet
 
   var body: some View {
+    let fragments = snippet.orderedFragments
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 6) {
         if snippet.isPinned {
@@ -133,18 +162,18 @@ private struct SnippetRow: View {
             .font(.caption)
             .foregroundStyle(.orange)
         }
-        Text(snippet.title.isEmpty ? "Untitled Snippet" : snippet.title)
+        Text(snippet.title.isEmpty ? Snippet.defaultTitle : snippet.title)
           .font(.headline)
           .lineLimit(1)
       }
-      if let preview {
+      if let preview = preview(of: fragments.first) {
         Text(preview)
           .font(.system(.caption, design: .monospaced))
           .foregroundStyle(.secondary)
           .lineLimit(2)
       }
       HStack(spacing: 8) {
-        Text(languageSummary)
+        Text(languageSummary(for: fragments))
         Text(snippet.modifiedAt, format: .dateTime.day().month().year())
         ForEach(snippet.sortedTags) { tag in
           Text("#\(tag.title)")
@@ -157,18 +186,23 @@ private struct SnippetRow: View {
     .padding(.vertical, 2)
   }
 
-  private var preview: String? {
-    let content =
-      snippet.orderedFragments.first?.content.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    return content.isEmpty ? nil : content
+  private func preview(of fragment: Fragment?) -> String? {
+    guard let content = fragment?.content.drop(while: \.isWhitespace), !content.isEmpty else {
+      return nil
+    }
+    let lines = content.prefix(512).split(
+      maxSplits: 2, omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+    return lines.prefix(2).joined(separator: "\n")
   }
 
-  private var languageSummary: String {
-    let names = snippet.orderedFragments.map(\.language.displayName)
-    var unique: [String] = []
-    for name in names where !unique.contains(name) {
-      unique.append(name)
+  private func languageSummary(for fragments: [Fragment]) -> String {
+    if fragments.count == 1 { return fragments[0].language.displayName }
+    var seen = Set<String>()
+    var names: [String] = []
+    for fragment in fragments {
+      let language = fragment.language
+      if seen.insert(language.id).inserted { names.append(language.displayName) }
     }
-    return unique.joined(separator: ", ")
+    return names.joined(separator: ", ")
   }
 }

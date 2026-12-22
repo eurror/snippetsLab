@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 @Model
-final class Snippet {
+nonisolated final class Snippet {
   var id: UUID = UUID()
   var title: String = ""
   var createdAt: Date = Date.now
@@ -22,32 +22,65 @@ final class Snippet {
   }
 
   var orderedFragments: [Fragment] {
-    (fragments ?? []).sorted { $0.position < $1.position }
+    let items = fragments ?? []
+    return items.count > 1 ? items.sorted { $0.position < $1.position } : items
   }
 
   var isInTrash: Bool { deletedAt != nil }
 
   var sortedTags: [SnippetTag] {
-    (tags ?? []).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    let items = tags ?? []
+    guard items.count > 1 else { return items }
+    return items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
   }
+
+  static let defaultTitle = "Untitled Snippet"
 
   @discardableResult
   func appendFragment(
     title: String = "Fragment", languageID: String = CodeLanguage.plainText.id, content: String = ""
   ) -> Fragment {
+    var current = fragments ?? []
     let fragment = Fragment(
-      title: title, languageID: languageID, content: content, position: (fragments ?? []).count)
-    fragments = (fragments ?? []) + [fragment]
+      title: title, languageID: languageID, content: content, position: current.count)
+    current.append(fragment)
+    fragments = current
+    touch()
     return fragment
   }
 
-  func touch() {
-    modifiedAt = .now
+  @discardableResult
+  func removeFragment(_ fragment: Fragment) -> Bool {
+    var current = orderedFragments
+    guard current.count > 1, let index = current.firstIndex(of: fragment) else { return false }
+    current.remove(at: index)
+    fragments = current
+    for (position, remaining) in current.enumerated() where remaining.position != position {
+      remaining.position = position
+    }
+    touch()
+    return true
+  }
+
+  func setTag(_ tag: SnippetTag, selected: Bool) {
+    var current = tags ?? []
+    guard current.contains(tag) != selected else { return }
+    if selected {
+      current.append(tag)
+    } else {
+      current.removeAll { $0 == tag }
+    }
+    tags = current
+    touch()
+  }
+
+  func touch(at date: Date = .now) {
+    modifiedAt = date
   }
 }
 
 @Model
-final class Fragment {
+nonisolated final class Fragment {
   var id: UUID = UUID()
   var title: String = ""
   var languageID: String = CodeLanguage.plainText.id
@@ -79,10 +112,15 @@ final class Fragment {
   }
 
   var language: CodeLanguage { CodeLanguage.language(withID: languageID) }
+
+  func touch(at date: Date = .now) {
+    modifiedAt = date
+    snippet?.touch(at: date)
+  }
 }
 
 @Model
-final class Folder {
+nonisolated final class Folder {
   var id: UUID = UUID()
   var title: String = ""
   var position: Int = 0
@@ -100,12 +138,13 @@ final class Folder {
   }
 
   var orderedChildren: [Folder] {
-    (children ?? []).sorted { $0.position < $1.position }
+    let items = children ?? []
+    return items.count > 1 ? items.sorted { $0.position < $1.position } : items
   }
 }
 
 @Model
-final class SnippetTag {
+nonisolated final class SnippetTag {
   var id: UUID = UUID()
   var title: String = ""
   @Relationship(deleteRule: .nullify, inverse: \Snippet.tags)

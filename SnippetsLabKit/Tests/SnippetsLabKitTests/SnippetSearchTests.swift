@@ -22,6 +22,7 @@ struct SnippetSearchTests {
 
     @Test(arguments: [
         "", "renew", "CERTIFICATES", "certbot dry", "infrastructure", "deploy", "gateway", "réNew",
+        "  \t\n", "RENEW deploy\ndry gateway INFRA", "ｒｅｎｅｗ", "cert cert",
     ])
     func matchesWhenEveryWordIsFound(query: String) {
         #expect(SnippetSearch(query: query).matches(snippet))
@@ -30,5 +31,16 @@ struct SnippetSearchTests {
     @Test(arguments: ["kubernetes", "renew kubernetes"])
     func rejectsWhenAnyWordIsMissing(query: String) {
         #expect(!SnippetSearch(query: query).matches(snippet))
+    }
+
+    @Test func matchesAcrossFragmentsAndReflectsRenames() {
+        snippet.appendFragment(content: "Rotate")
+        let search = SnippetSearch(query: "deploy gateway rotate")
+        #expect(search.matches(snippet))
+        snippet.tags?.first?.title = "ops"
+        #expect(!search.matches(snippet))
+        snippet.tags = nil
+        snippet.folder = nil
+        #expect(SnippetSearch(query: "certbot rotate").matches(snippet))
     }
 }
