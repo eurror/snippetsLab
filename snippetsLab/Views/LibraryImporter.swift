@@ -3,71 +3,75 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension View {
-    func libraryImporter(isPresented: Binding<Bool>) -> some View {
-        modifier(LibraryImporterModifier(isPresented: isPresented))
-    }
+  func libraryImporter(isPresented: Binding<Bool>) -> some View {
+    modifier(LibraryImporterModifier(isPresented: isPresented))
+  }
 }
 
 private struct LibraryImporterModifier: ViewModifier {
-    @Binding var isPresented: Bool
+  @Binding var isPresented: Bool
 
-    @Environment(\.modelContext) private var modelContext
-    @State private var outcome: ImportOutcome?
+  @Environment(\.modelContext) private var modelContext
+  @State private var outcome: ImportOutcome?
 
-    private static let importableTypes: [UTType] = [
-        UTType(filenameExtension: "snippetslab-backup", conformingTo: .package),
-        .json,
-        .folder,
-    ].compactMap { $0 }
+  private static let importableTypes: [UTType] = [
+    UTType(filenameExtension: "snippetslab-backup", conformingTo: .package),
+    .json,
+    .folder,
+  ].compactMap { $0 }
 
-    func body(content: Content) -> some View {
-        content
-            .fileImporter(isPresented: $isPresented, allowedContentTypes: Self.importableTypes) { result in
-                outcome = importLibrary(from: result)
-            }
-            .alert(item: $outcome) { outcome in
-                Alert(title: Text(outcome.title), message: Text(outcome.message))
-            }
+  func body(content: Content) -> some View {
+    content
+      .fileImporter(isPresented: $isPresented, allowedContentTypes: Self.importableTypes) {
+        result in
+        outcome = importLibrary(from: result)
+      }
+      .alert(item: $outcome) { outcome in
+        Alert(title: Text(outcome.title), message: Text(outcome.message))
+      }
+  }
+
+  private func importLibrary(from result: Result<URL, Error>) -> ImportOutcome {
+    do {
+      let url = try result.get()
+      let isAccessing = url.startAccessingSecurityScopedResource()
+      defer {
+        if isAccessing { url.stopAccessingSecurityScopedResource() }
+      }
+      let summary = try MacLibraryImporter(context: modelContext).importLibrary(at: url)
+      return .success(summary)
+    } catch {
+      return .failure(error.localizedDescription)
     }
-
-    private func importLibrary(from result: Result<URL, Error>) -> ImportOutcome {
-        do {
-            let url = try result.get()
-            let isAccessing = url.startAccessingSecurityScopedResource()
-            defer {
-                if isAccessing { url.stopAccessingSecurityScopedResource() }
-            }
-            let summary = try MacLibraryImporter(context: modelContext).importLibrary(at: url)
-            return .success(summary)
-        } catch {
-            return .failure(error.localizedDescription)
-        }
-    }
+  }
 }
 
 private enum ImportOutcome: Identifiable {
-    case success(ImportSummary)
-    case failure(String)
+  case success(ImportSummary)
+  case failure(String)
 
-    var id: String { title + message }
+  var id: String { title + message }
 
-    var title: String {
-        switch self {
-        case .success: "Import Complete"
-        case .failure: "Import Failed"
-        }
+  var title: String {
+    switch self {
+    case .success: "Import Complete"
+    case .failure: "Import Failed"
     }
+  }
 
-    var message: String {
-        switch self {
-        case .success(let summary):
-            var lines = ["Snippets imported: \(summary.importedSnippets)", "Folders: \(summary.importedFolders)", "Tags: \(summary.importedTags)"]
-            if summary.skippedSnippets > 0 {
-                lines.append("Already in library: \(summary.skippedSnippets)")
-            }
-            return lines.joined(separator: "\n")
-        case .failure(let reason):
-            return reason
-        }
+  var message: String {
+    switch self {
+    case .success(let summary):
+      var lines = [
+        "Snippets imported: \(summary.importedSnippets)", "Folders: \(summary.importedFolders)",
+        "Tags: \(summary.importedTags)",
+      ]
+      if summary.skippedSnippets > 0 {
+        lines.append("Already in library: \(summary.skippedSnippets)")
+      }
+      return lines.joined(separator: "\n")
+    case .failure(let reason):
+      return reason
     }
+  }
 }

@@ -10,20 +10,20 @@ import SwiftUI
 
 @main
 struct snippetsLabApp: App {
-    private let modelContainer = Self.makeModelContainer()
+  private let modelContainer = Self.makeModelContainer()
 
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-        }
-        .modelContainer(modelContainer)
+  var body: some Scene {
+    WindowGroup {
+      ContentView()
     }
+    .modelContainer(modelContainer)
+  }
 
-    private static func makeModelContainer() -> ModelContainer {
-        do {
-            return try LibraryStore.makeContainer()
-        } catch {
-            fatalError("Unable to open the snippet library: \(error)")
-        }
+  private static func makeModelContainer() -> ModelContainer {
+    do {
+      return try LibraryStore.makeContainer()
+    } catch {
+      fatalError("Unable to open the snippet library: \(error)")
     }
+  }
 }
